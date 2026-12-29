@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AEVUM · An invitation, 28 January 2027</title>
-<!-- v2.0.0 (2026-12-29): event 28 Jan 2027, new message, three tiers, client quotes, self-hosted Cinzel -->
+<!-- v2.0.0 (2026-12-29): event 28 Jan 2027, new message, three tiers, client quotes, self-hosted Cinzel, requests go to the CRM and Formspree -->
 <meta name="description" content="A private evening with AEVUM by Niramaya. Thursday 28 January 2027, Singapore. 20 seats, by invitation only.">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
@@ -292,17 +292,17 @@ footer .t{color:var(--gold-light);font-size:15px;margin-bottom:12px}
     <p class="lead">Leave your details and I'll message you personally to confirm.</p>
     <form id="seat" action="https://formspree.io/f/xnpnoywd" method="POST">
       <input type="hidden" name="_subject" value="Seat request: AEVUM evening, 28 Jan 2027">
-      <input type="hidden" name="event" value="2027-01-28">
-      <div class="hp" aria-hidden="true"><label>Leave empty<input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+      <div class="hp" aria-hidden="true"><label>Leave empty<input type="text" id="f-hp" name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
       <div class="fld"><label for="f-name">Your name</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
-      <div class="fld"><label for="f-contact">WhatsApp or email</label><input id="f-contact" name="contact" type="text" required></div>
+      <div class="fld"><label for="f-phone">WhatsApp number</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" required></div>
+      <div class="fld"><label for="f-email">Email (optional)</label><input id="f-email" name="email" type="email" autocomplete="email"></div>
       <div class="fld"><label for="f-guest">Bringing a guest?</label>
         <select id="f-guest" name="guest"><option value="Just me">Just me</option><option value="Plus one (2 of us)">Plus one (2 of us)</option></select></div>
       <div class="fld"><label for="f-diet">Dietary needs for the tasting</label>
         <select id="f-diet" name="dietary"><option value="None">No restrictions</option><option>Vegetarian</option><option>Pescatarian</option><option>Halal</option><option value="Other">Other or allergies (note below)</option></select></div>
       <div class="fld"><label for="f-note">Anything I should know? (optional)</label><textarea id="f-note" name="note" placeholder="Your guest's name, allergies, a question"></textarea></div>
       <button type="submit" class="btn">Request a seat</button>
-      <p class="err" id="err" role="alert">That didn't go through. Please try again, or <a href="https://wa.me/6589255810">message me on WhatsApp</a>.</p>
+      <p class="err" id="err" role="alert"><span id="err-t"></span> <a href="https://wa.me/6589255810">Message me on WhatsApp</a></p>
       <p class="fine">A seat doesn't commit you to anything. We use your details to contact you about AEVUM.</p>
     </form>
     <div class="ok" id="ok" role="status" tabindex="-1"><h3>Got it.</h3><p>I'll message you personally to confirm your seat. Talk soon.</p></div>
@@ -339,11 +339,21 @@ footer .t{color:var(--gold-light);font-size:15px;margin-bottom:12px}
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){var v=document.querySelector('.hero video');v.removeAttribute('autoplay');v.pause();}
 
   var f=document.getElementById('seat'),ok=document.getElementById('ok'),err=document.getElementById('err'),b=f.querySelector('button');
+  var CRM='https://tasks.niramaya.sg/api/public/event', EVENT='cny-2027';
+  function val(id){return document.getElementById(id).value.trim();}
+  function send(url,data){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)}).catch(function(){return null;});}
   f.addEventListener('submit',function(e){
     e.preventDefault();err.classList.remove('show');b.disabled=true;b.textContent='Sending';
-    fetch(f.action,{method:'POST',body:new FormData(f),headers:{Accept:'application/json'}})
-      .then(function(r){if(!r.ok)throw 0;f.style.display='none';ok.classList.add('show');ok.focus();})
-      .catch(function(){err.classList.add('show');b.disabled=false;b.textContent='Request a seat';});
+    var d={name:val('f-name'),phone:val('f-phone'),email:val('f-email'),guest:val('f-guest'),dietary:val('f-diet'),note:val('f-note')};
+    var hp=val('f-hp'), crm=Object.assign({event:EVENT,website:hp},d);
+    var mail=Object.assign({_subject:'Seat request: AEVUM evening, 28 Jan 2027'},d); if(!mail.email)delete mail.email;
+    // The CRM and Formspree (backup email) together. One is enough; a wrong field is shown to the guest.
+    Promise.all([send(CRM,crm),hp?null:send(f.action,mail)]).then(function(r){
+      var c=r[0],m=r[1];
+      if(c&&c.status===400)return c.json().catch(function(){return {};}).then(function(x){throw x.error||'Please check your details.';});
+      if(!(c&&c.ok)&&!(m&&m.ok))throw "That didn't go through. Please try again.";
+      f.style.display='none';ok.classList.add('show');ok.focus();
+    }).catch(function(x){document.getElementById('err-t').textContent=typeof x==='string'?(/[.?!]$/.test(x)?x:x+'.'):"That didn't go through. Please try again.";err.classList.add('show');b.disabled=false;b.textContent='Request a seat';});
   });
 })();
 </script>
