@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AEVUM · An invitation, 28 January 2027</title>
+<!-- v2.3.0 (2026-12-30): seats left, live from the Tasks app (data-seats). It says "20 seats" until 5 are taken, or when the number can't be read -->
 <!-- v2.2.1 (2026-12-30): the "22 February" cohort texts switch by themselves too (COHORT in the script, data-started) -->
 <!-- v2.2.0 (2026-12-30): from the start of the evening the page asks "Be first to know" by itself. New date = change the date texts and EVENT, ENDS in the script. See it now: add ?preview=after to the address -->
 <!-- v2.1.0 (2026-12-30): results of all participants, before and after -->
@@ -68,6 +69,7 @@ h2{font-size:clamp(29px,4.8vw,50px);color:#fff;max-width:18ch}
 .hero .when{margin:26px 0 34px;padding-top:22px;border-top:1px solid rgba(216,185,94,.4);max-width:420px;color:#fff;font-size:17px;line-height:1.55}
 .hero .when span{color:var(--soft)}
 .hero .when .wd{color:#fff}
+.hero .when .left{display:block;color:var(--gold-light)}
 
 .promise .w{text-align:center}
 .promise h2{font-size:clamp(34px,6.4vw,70px);margin:0 auto;max-width:15ch}
@@ -196,7 +198,7 @@ footer .t{color:var(--gold-light);font-size:15px;margin-bottom:12px}
   <div class="w">
     <h1>Tired before your day even starts.</h1>
     <p class="sub" data-after="An evening with AEVUM: see how it works, taste the food, ask me anything.">You're invited to an evening with AEVUM. See how it works, taste the food, ask me anything.</p>
-    <p class="when"><span class="wd" data-after="The next evening is being planned.">Thursday 28 January 2027, 6:30pm</span><br><span data-after="Leave your details and I'll invite you before it's announced.">Carrie K. Atelier, Neil Road. 20 seats, by invitation only.</span></p>
+    <p class="when"><span class="wd" data-after="The next evening is being planned.">Thursday 28 January 2027, 6:30pm</span><br><span data-after="Leave your details and I'll invite you before it's announced.">Carrie K. Atelier, Neil Road. By invitation only.</span><span class="left" data-gone data-seats>20 seats</span></p>
     <a href="#apply" class="btn" data-after="Be first to know">Request a seat</a>
   </div>
 </header>
@@ -310,7 +312,7 @@ footer .t{color:var(--gold-light);font-size:15px;margin-bottom:12px}
           <div><dt>Date</dt><dd data-after="Coming soon">Thursday 28 January 2027</dd></div>
           <div data-gone><dt>Time</dt><dd>6:30pm</dd></div>
           <div data-gone><dt>Venue</dt><dd><a href="https://www.google.com/maps/search/?api=1&query=77B+Neil+Road+Singapore+088903" target="_blank" rel="noopener">Carrie K. Atelier<br>77B Neil Road, Singapore 088903</a></dd></div>
-          <div><dt>Seats</dt><dd data-after="A small group, by invitation only">20, by invitation only</dd></div>
+          <div><dt>Seats</dt><dd id="seats-d" data-after="A small group, by invitation only">20, by invitation only</dd></div>
         </dl>
         <a href="#apply" class="btn" data-after="Be first to know">Request a seat</a>
       </div>
@@ -324,7 +326,7 @@ footer .t{color:var(--gold-light);font-size:15px;margin-bottom:12px}
 
 <section class="sec apply" id="apply">
   <div class="w">
-    <h2 data-after="Be first to know">Request your seat</h2>
+    <h2 id="apply-h" data-after="Be first to know">Request your seat</h2>
     <p class="lead" data-after="Leave your details and I'll invite you personally before the next evening is announced.">Leave your details and I'll message you personally to confirm.</p>
     <form id="seat" action="https://formspree.io/f/xnpnoywd" method="POST">
       <input type="hidden" name="_subject" value="Seat request: AEVUM evening, 28 Jan 2027">
@@ -390,6 +392,17 @@ footer .t{color:var(--gold-light);font-size:15px;margin-bottom:12px}
   var f=document.getElementById('seat'),ok=document.getElementById('ok'),err=document.getElementById('err'),b=f.querySelector('button');
   var CRM='https://tasks.niramaya.sg/api/public/event';
   var label=b.textContent;
+  // Seats left, from the Tasks app. Nothing changes on the page if it doesn't answer.
+  if(!after)fetch(CRM+'/'+EVENT+'/seats').then(function(r){return r.ok?r.json():{};}).then(function(x){
+    if(typeof x.left!=='number'||typeof x.seats!=='number')return;
+    var full=x.left<1;
+    document.querySelector('[data-seats]').textContent=full?'Fully booked, waiting list open':x.left+' of '+x.seats+' seats left';
+    document.getElementById('seats-d').textContent=full?'Fully booked, waiting list open':x.left+' of '+x.seats+' left, by invitation only';
+    if(!full)return;
+    document.querySelectorAll('a[href="#apply"]').forEach(function(a){a.textContent='Join the waiting list';});
+    document.getElementById('apply-h').textContent='Join the waiting list';
+    label='Join the waiting list';if(!b.disabled)b.textContent=label;
+  }).catch(function(){});
   function val(id){return document.getElementById(id).value.trim();}
   function send(url,data){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)}).catch(function(){return null;});}
   f.addEventListener('submit',function(e){
